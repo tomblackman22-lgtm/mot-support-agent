@@ -44,6 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument(
         "--hand-check", action="store_true", help="Also write the 20-row blind hand-check file."
     )
+    sub.add_parser("demo", help="Build docs/index.html from the recorded runs (offline).")
     return parser
 
 
@@ -156,6 +157,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ask(args.question, not args.no_rewrite, args.json)
     if args.command == "testset":
         return cmd_testset(args.action, args.notes, args.suggestions)
+    if args.command == "demo":
+        from agent.demo import run_demo
+
+        return run_demo()
     if args.command == "eval":
         return cmd_eval(args.action, args.label, args.limit, args.workers, args.hand_check)
     parser.print_help()
