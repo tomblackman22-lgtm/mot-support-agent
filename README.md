@@ -22,6 +22,12 @@ The results, and whether each hypothesis held, will be reported here when the ev
 
 Work in progress.
 
+## Source material
+
+The agent uses MOT guidance for motorists and testers published on GOV.UK, fetched through the GOV.UK Content API. The pages used are listed in `sources.yaml`; the passages are in `data/passages.jsonl`, and `data/coverage.md` reports what was fetched.
+
+Contains public sector information licensed under the Open Government Licence v3.0.
+
 ## Run the checks
 
 ```

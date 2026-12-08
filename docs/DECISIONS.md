@@ -28,7 +28,18 @@ Cars and light vehicles only. The bus and coach section of the inspection manual
 
 ## 2026-12-08 · Passage length rule
 
-Passages are split on heading boundaries and never exceed 400 words. A passage may be shorter than 200 words only when its section is shorter than 200 words. Forcing a 200-word minimum would merge text across unrelated headings and make citations less precise.
+Passages are split on heading boundaries and never exceed 400 words. While a passage is under 200 words, the next section of the same page is merged into it if the result stays within 400 words; the later section's heading is kept as a line of text, so nothing is lost. Text never crosses a page boundary, so a passage is under 200 words only when the rest of its page could not be added.
+
+Tried and abandoned: merging only within one top-level heading. On the live corpus that left 249 of 615 passages under 200 words, including 8-to-30-word page introductions cut off from the section that follows them. The page-boundary rule gives 495 passages, 425 of them 200-400 words, 70 shorter and none longer.
+
+## 2026-12-08 · Ingestion mechanics
+
+- **Source:** the GOV.UK Content API (`https://www.gov.uk/api/content/<path>`), no key needed. Guides carry their parts inline; manuals list child sections, which are fetched one level down. Checked live on 2026-12-08.
+- **Politeness:** one request per second, with a user agent naming the project.
+- **Change detection:** each page's ETag is stored. A re-run sends `If-None-Match`; GOV.UK answers `304` with an empty body for unchanged pages (checked live), and they are left as they are. Pages dropped from `sources.yaml`, or from their manual's contents, are removed.
+- **Snapshot:** `data/passages.jsonl` and `data/documents.jsonl` are committed instead of the SQLite file: they diff cleanly and rebuild the database on first use. The documents file keeps the ETags, so a fresh clone's first re-run also skips unchanged pages.
+- **Citations:** a passage's URL carries the GOV.UK heading anchor where one exists, so a citation opens at the right section. `agent verify-urls` checks every page returns 200 and every anchor exists.
+- **Passage ids:** a hash of the page URL and the passage's position on the page, so ids stay stable while a page is unchanged. The test set refers to gold sources by URL, not id, so a changed page cannot silently break it.
 
 ## 2026-12-08 · Models
 
