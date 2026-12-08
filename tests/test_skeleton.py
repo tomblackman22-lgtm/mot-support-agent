@@ -22,3 +22,15 @@ def test_cli_runs_without_api_key():
     )
     assert result.returncode == 0
     assert "usage: agent" in result.stdout
+
+
+def test_ask_without_key_gives_a_plain_message(monkeypatch, capsys):
+    from agent.cli import main
+    from agent.llm import KEY_VARIABLES
+
+    for name in KEY_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    assert main(["ask", "How much does an MOT cost?", "--no-rewrite"]) == 2
+    err = capsys.readouterr().err
+    assert "No API key found" in err
+    assert "Traceback" not in err

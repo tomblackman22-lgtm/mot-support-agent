@@ -76,7 +76,7 @@ uv run agent ask "How much does an MOT cost for a car?"
 uv run agent eval run --label mine
 ```
 
-`search` shows the passages the keyword search finds. It needs no API key and makes no external calls, because the passages are committed. `ask` and `eval` call the Anthropic API and need `ANTHROPIC_API_KEY` (or `MOT_AGENT_ANTHROPIC_KEY`) in the environment. One `ask` costs about 1.4p. A full evaluation run of 100 questions, including grading, costs about £2.30. `make check` (or `powershell -File scripts/check.ps1` on Windows) runs lint and the 58 tests offline.
+`search` shows the passages the keyword search finds. It needs no API key and makes no external calls, because the passages are committed. `ask` and `eval` call the Anthropic API and need `ANTHROPIC_API_KEY` (or `MOT_AGENT_ANTHROPIC_KEY`) in the environment. One `ask` costs about 1.4p. A full evaluation run of 100 questions, including grading, costs about £2.30. `make check` (or `powershell -File scripts/check.ps1` on Windows) runs lint and the 59 tests offline.
 
 ## Repository map
 

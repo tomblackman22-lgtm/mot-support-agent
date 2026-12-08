@@ -139,10 +139,20 @@ def cmd_eval(action: str, label: str, limit: int | None, workers: int, hand: boo
 
 
 def main(argv: list[str] | None = None) -> int:
+    from agent.llm import MissingApiKey
+
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(argv)
+    try:
+        return run_command(parser, args)
+    except MissingApiKey as e:
+        print(f"{e} `agent search` works without one.", file=sys.stderr)
+        return 2
+
+
+def run_command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.command == "ingest":
         from agent.ingest import run_ingest
 
