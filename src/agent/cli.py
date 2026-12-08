@@ -32,6 +32,10 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("question")
     a.add_argument("--no-rewrite", action="store_true", help="Skip the query-rewrite step.")
     a.add_argument("--json", action="store_true", help="Print the full result as JSON.")
+    t = sub.add_parser("testset", help="Validate the test set or build the owner review file.")
+    t.add_argument("action", choices=["check", "review"])
+    t.add_argument("--notes", help="JSON file of per-row notes to show in the review file.")
+    t.add_argument("--suggestions", help="JSON file of per-row suggested changes.")
     return parser
 
 
@@ -78,6 +82,32 @@ def cmd_ask(question: str, use_rewrite: bool, as_json: bool) -> int:
     return 0
 
 
+def cmd_testset(action: str, notes: str | None, suggestions: str | None) -> int:
+    from pathlib import Path
+
+    from agent.config import repo_path
+    from agent.ingest import open_store
+    from agent.testset import load, review_rows, validate, write_review
+
+    con = open_store()
+    rows = load(repo_path("evals/testset.csv"))
+    errors = validate(rows, con)
+    print(f"{len(rows)} rows; {len(errors)} problems")
+    for e in errors:
+        print(f"  {e}")
+    if action == "review":
+
+        def read(p):
+            return json.loads(Path(p).read_text(encoding="utf-8")) if p else None
+
+        review = review_rows(rows, con, read(notes), read(suggestions))
+        out = repo_path("evals/review.csv")
+        write_review(out, review)
+        counts = {c: sum(r["certainty"] == c for r in review) for c in ("low", "medium", "high")}
+        print(f"Review file written to evals/review.csv: {counts}")
+    return 1 if errors else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -95,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_search(args.question, args.rewrite)
     if args.command == "ask":
         return cmd_ask(args.question, not args.no_rewrite, args.json)
+    if args.command == "testset":
+        return cmd_testset(args.action, args.notes, args.suggestions)
     parser.print_help()
     return 0
 
