@@ -1,0 +1,13 @@
+# All tunables live here. Paths are relative to the repository root.
+paths:
+  sources: sources.yaml
+  db: data/passages.db                    # local build product, not committed
+  snapshot_passages: data/passages.jsonl  # committed: the repo works without refetching
+  snapshot_documents: data/documents.jsonl
+  coverage: data/coverage.md
+  url_check: data/url_check.json
+ingest:
+  request_delay_s: 1.0
+  min_words: 200
+  max_words: 400
+  user_agent: "mot-support-agent/0.1 (+https://github.com/tomblackman22-lgtm/mot-support-agent)"

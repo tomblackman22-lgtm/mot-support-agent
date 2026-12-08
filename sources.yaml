@@ -1,0 +1,42 @@
+# GOV.UK MOT guidance, fetched through the Content API: https://www.gov.uk/api/content/<path>
+# Content is published under the Open Government Licence v3.0.
+#
+# follow_children: also fetch the manual's child sections (one level down).
+# exclude_children: child sections left out of scope (see docs/DECISIONS.md, "Corpus scope").
+# Every path below returned HTTP 200 from the Content API on 2026-12-08.
+sources:
+  # Motorists
+  - path: /getting-an-mot          # guide in 8 parts: when, booking, fees, the test, results, retests, appeals, exemptions
+    audience: motorist
+  - path: /historic-vehicles       # guide in 4 parts, including the 40-year MOT exemption
+    audience: motorist
+  - path: /government/publications/complain-about-an-mot
+    audience: motorist
+  - path: /government/publications/declaration-of-exemption-from-mot-v112
+    audience: motorist
+  - path: /report-a-mistake-on-your-mot-record
+    audience: motorist
+  - path: /get-stop-view-mot-reminder
+    audience: motorist
+  - path: /view-download-print-mot-certificate
+    audience: motorist
+  - path: /check-mot-status
+    audience: motorist
+  - path: /check-mot-history
+    audience: motorist
+  - path: /report-no-mot
+    audience: motorist
+
+  # Testers and inspection standards
+  - path: /guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles
+    audience: tester
+    follow_children: true
+    exclude_children:
+      - /guidance/mot-inspection-manual-for-private-passenger-and-light-commercial-vehicles/9-supplementary-tests-for-buses-and-coaches
+  - path: /guidance/mot-testing-guide
+    audience: tester
+    follow_children: true
+  - path: /government/publications/mot-inspection-checklist-vt-29
+    audience: tester
+  - path: /government/publications/mot-special-notice-02-26-updated-mot-test-fees-and-appeals-poster
+    audience: tester
