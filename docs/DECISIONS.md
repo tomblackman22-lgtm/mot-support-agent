@@ -79,3 +79,9 @@ The same question ("first registered in March 2024, when is the first MOT due?")
 - **Hand check:** 20 rows are chosen with a fixed seed (20261208), and the owner marks them in `evals/hand-check-v1.csv` without seeing the grader's verdicts. Agreement is reported in the results file.
 - **One run per configuration.** Phase 2 showed that the rewrite step varies between runs. A single run of 100 rows cannot separate small differences from that variation, and the results say so. Repeated runs are noted in `docs/IDEAS.md`.
 - **Rows run four at a time.** The cost log is written under a lock, and an interrupted run resumes from `evals/runs/<label>.jsonl` without paying again for rows already done.
+
+## 2026-12-08 · Grader v2: the grader also sees the passages the agent cited
+
+The first full grading (grader v1) produced 16 "wrong" answers. Reading all 16 showed that each one was marked wrong for an extra fact that was true and came from a passage the agent had cited, but that the grader could not see, because it was shown only the gold passages. One example is DVSA's appeals email address in T018. This was a fault in the measurement, not in the agent. Grader v2 is also given the text of the cited passages, and must check that they say what the agent claims and apply to the question.
+
+Only the grading was re-run. The agent's answers were not re-run or changed. The v1 verdicts are kept in `evals/runs/v1-grader-v1.jsonl`, and the results file shows both sets side by side. The change moved H1 from 16 to 0 confident wrong answers. A change that large in the agent's favour needs an independent check. A spot audit of the 17 rows that moved found one doubtful upgrade (T098), which was left as graded and recorded in `evals/notes-v1.md`. The owner's blind hand check of 20 rows is the independent check.
