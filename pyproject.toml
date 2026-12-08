@@ -5,7 +5,11 @@ description = "A grounded support agent for UK MOT questions, with a 100-questio
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "beautifulsoup4>=4.13,<5",
+    "httpx>=0.28,<1",
+    "pyyaml>=6.0,<7",
+]
 
 [project.scripts]
 agent = "agent.cli:main"
