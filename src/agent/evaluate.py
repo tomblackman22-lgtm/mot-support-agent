@@ -136,6 +136,7 @@ def evaluate_row(row: dict, con_factory, client) -> dict:
         "grade": g.to_dict(),
         "outcome": g.outcome,
         "grader_version": GRADER_VERSION,
+        "retrieve_config": load_config()["retrieve"],
     }
     rec["failure_cause"] = failure_cause(rec)
     return rec
@@ -246,7 +247,7 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
         f"(effort {cfg['effort']['answer']}), rewrite model {cfg['models']['rewrite']}, "
         f"grader {cfg['models']['grader']} (effort {cfg['effort']['grader']}), "
         f"answer prompt {recs[0]['result']['prompt_version']}, grader prompt "
-        f"{recs[0]['grader_version']}, top {cfg['retrieve']['top_k']} passages. "
+        f"{recs[0]['grader_version']}, {_retrieval_text(recs[0])}. "
         f"One run; the raw records are in `evals/runs/{label}.jsonl`.",
         "",
         "## Outcomes",
@@ -305,7 +306,7 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
         "",
         "## Grader check",
         "",
-        _agreement_text(agreement),
+        _agreement_text(agreement, label),
         "",
         *_revision_text(label, recs),
         *_notes_text(label),
@@ -325,6 +326,14 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
     path = repo_path(f"evals/results-{label}.md")
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return path
+
+
+def _retrieval_text(rec: dict) -> str:
+    # Runs made before the setting was recorded used the baseline retrieval: top 8, no extra.
+    rc = rec.get("retrieve_config", {"top_k": 8, "question_only_extra": 0})
+    extra = rc.get("question_only_extra", 0)
+    text = f"top {rc['top_k']} passages from the question and rewrite keywords"
+    return text + (f" plus up to {extra} from the question alone" if extra else "")
 
 
 def _revision_text(label: str, recs: list[dict]) -> list[str]:
@@ -377,7 +386,9 @@ def _h3(causes: dict) -> str:
     return "supported" if r > other else "not supported"
 
 
-def _agreement_text(agreement: dict | None) -> str:
+def _agreement_text(agreement: dict | None, label: str = "") -> str:
+    if not agreement and not hand_check_path(label).exists():
+        return "This run was not hand-checked. The grader was checked by hand on the baseline run."
     if not agreement:
         return (
             f"Pending: {HAND_CHECK_SIZE} rows chosen at random (seed {HAND_CHECK_SEED}) are "
