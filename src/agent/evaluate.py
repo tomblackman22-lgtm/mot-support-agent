@@ -307,6 +307,8 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
         "",
         _agreement_text(agreement),
         "",
+        *_revision_text(label, recs),
+        *_notes_text(label),
         "## Every row",
         "",
         "| id | expected | agent | outcome | cause | grader reason |",
@@ -323,6 +325,48 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
     path = repo_path(f"evals/results-{label}.md")
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return path
+
+
+def _revision_text(label: str, recs: list[dict]) -> list[str]:
+    """Compare against earlier grader versions of the same run, if any were kept."""
+    current = recs[0]["grader_version"]
+    out: list[str] = []
+    for path in sorted(run_path(label).parent.glob(f"{label}-grader-*.jsonl")):
+        with open(path, encoding="utf-8") as f:
+            old = sorted((json.loads(x) for x in f if x.strip()), key=lambda r: r["id"])
+        a, b = metrics(old), metrics(recs)
+        ver = old[0]["grader_version"]
+        moved = [
+            f"{o['id']} ({o['outcome'].replace('_', ' ')} → {n['outcome'].replace('_', ' ')})"
+            for o, n in zip(old, recs, strict=True)
+            if o["outcome"] != n["outcome"]
+        ]
+        out += [
+            f"## Grader {ver} and grader {current}",
+            "",
+            f"The same agent answers were graded twice. `evals/runs/{path.name}` keeps the "
+            f"grader {ver} verdicts. See `docs/DECISIONS.md` for why the grader changed.",
+            "",
+            f"| Measure | Grader {ver} | Grader {current} |",
+            "|---|---|---|",
+            f"| correct | {a['correct']} | {b['correct']} |",
+            f"| confident wrong (H1) | {a['confident_wrong']} | {b['confident_wrong']} |",
+            f"| partially correct | {a['outcomes']['partially_correct']} | "
+            f"{b['outcomes']['partially_correct']} |",
+            f"| pence per correct resolution (H2) | {a['pence_per_correct']:.2f}p | "
+            f"{b['pence_per_correct']:.2f}p |",
+            f"| failure causes (H3) | {a['failure_causes']} | {b['failure_causes']} |",
+            "",
+            f"Rows whose outcome changed ({len(moved)}): {', '.join(moved)}.",
+            "",
+        ]
+    return out
+
+
+def _notes_text(label: str) -> list[str]:
+    """Hand-written notes on a run, kept in `evals/notes-<label>.md`, included verbatim."""
+    path = repo_path(f"evals/notes-{label}.md")
+    return [path.read_text(encoding="utf-8").rstrip(), ""] if path.exists() else []
 
 
 def _h3(causes: dict) -> str:
@@ -342,7 +386,9 @@ def _agreement_text(agreement: dict | None) -> str:
     lines = [
         f"{agreement['n']} rows chosen at random (seed {HAND_CHECK_SEED}) were marked by hand by "
         f"the project owner without sight of the grader's verdicts. The grader agreed on "
-        f"{agreement['agree']} of {agreement['n']} ({agreement['agree'] / agreement['n']:.0%}).",
+        f"{agreement['agree']} of {agreement['n']} ({agreement['agree'] / agreement['n']:.0%}). "
+        f"On the {agreement['answered_n']} rows where the agent answered, which are the ones "
+        f"that need judgement, it agreed on {agreement['answered_agree']}.",
     ]
     if agreement["disagreements"]:
         lines += ["", "| id | owner | grader | owner's note |", "|---|---|---|---|"]
@@ -408,4 +454,12 @@ def agreement(label: str, recs: list[dict]) -> dict | None:
             dis.append(
                 {"id": r["id"], "owner": r["your_verdict"], "grader": g, "notes": r["your_notes"]}
             )
-    return {"n": len(marked), "agree": len(marked) - len(dis), "disagreements": dis}
+    answered = [r for r in marked if by_id[r["id"]]["result"]["decision"] == "answer"]
+    dis_ids = {d["id"] for d in dis}
+    return {
+        "n": len(marked),
+        "agree": len(marked) - len(dis),
+        "answered_n": len(answered),
+        "answered_agree": sum(r["id"] not in dis_ids for r in answered),
+        "disagreements": dis,
+    }
