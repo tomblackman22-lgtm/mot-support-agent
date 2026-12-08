@@ -21,3 +21,11 @@ The results, and whether each hypothesis held, will be reported here when the ev
 ## Status
 
 Work in progress.
+
+## Run the checks
+
+```
+make check
+```
+
+On Windows without make: `powershell -File scripts/check.ps1`. No API key is needed.

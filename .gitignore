@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Secrets
+.env
+.env.*
+
+# Local build products (the committed passage snapshot is the source of truth)
+data/*.db
+data/*.db-*
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
