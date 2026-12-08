@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -46,6 +47,7 @@ class Usage:
 
 
 _client = None
+_log_lock = threading.Lock()  # evaluation runs call the model from several threads
 
 
 def get_client():
@@ -134,5 +136,5 @@ def log_cost(
         "request_id": request_id,
         **(extra or {}),
     }
-    with open(path, "a", encoding="utf-8", newline="\n") as f:
+    with _log_lock, open(path, "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(rec) + "\n")

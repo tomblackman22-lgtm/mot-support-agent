@@ -69,3 +69,13 @@ An answer is turned into an escalation (and the reason recorded in `guard`) when
 ## 2026-12-08 · First live finding: the rewrite step is not deterministic
 
 The same question ("first registered in March 2024, when is the first MOT due?") failed on one run and passed on the next. The rewrite model chose different keywords; on the failing run the answering passage fell outside the top 8. Not fixed in Phase 2: it is an early sign for H3, and the improvement cycle in Phase 5 is the place to measure and address it.
+
+## 2026-12-08 · How rows are graded
+
+- **One grader call per row, with the decision rules in code.** The grader (Opus 5.5) judges only what code cannot: whether an answer's content matches the gold answer. It sees the question, the expected decision, the gold answer, the full text of the gold passages and the agent's output with its citations. Rules about decisions are applied in code. An answer to a question that must be escalated is wrong whatever the grader says, and every time code overrides the grader it is recorded and counted.
+- **Five outcomes:** correct answer, correct escalation, partially correct, wrong answer, unnecessary escalation. A "correct resolution" (for H2) is a correct answer or a correct escalation. A "confident wrong answer" (for H1) is a wrong answer, and partially correct answers are reported separately.
+- **The grader judges against the gold passages, not its own knowledge.** Extra detail in an answer counts as correct if the gold passage text supports it. This stops the grader from penalising accurate detail that the short gold answer leaves out.
+- **Failure causes are decided in code, not by the grader.** "Retrieval" means none of the row's gold passages was retrieved. "Reasoning" means one was retrieved but the outcome was still a failure. "Decision" means the agent answered a question that must be escalated. When a gold URL names a whole page rather than a section, retrieving any passage from that page counts as a hit, which makes the retrieval measure slightly generous.
+- **Hand check:** 20 rows are chosen with a fixed seed (20261208), and the owner marks them in `evals/hand-check-v1.csv` without seeing the grader's verdicts. Agreement is reported in the results file.
+- **One run per configuration.** Phase 2 showed that the rewrite step varies between runs. A single run of 100 rows cannot separate small differences from that variation, and the results say so. Repeated runs are noted in `docs/IDEAS.md`.
+- **Rows run four at a time.** The cost log is written under a lock, and an interrupted run resumes from `evals/runs/<label>.jsonl` without paying again for rows already done.

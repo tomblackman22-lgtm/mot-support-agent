@@ -36,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("action", choices=["check", "review"])
     t.add_argument("--notes", help="JSON file of per-row notes to show in the review file.")
     t.add_argument("--suggestions", help="JSON file of per-row suggested changes.")
+    e = sub.add_parser("eval", help="Run and grade the test set, or rebuild the report.")
+    e.add_argument("action", choices=["run", "report"])
+    e.add_argument("--label", default="v1", help="Run name, used in the output file names.")
+    e.add_argument("--limit", type=int, help="Only the first N rows (for a dry run).")
+    e.add_argument("--workers", type=int, default=4, help="Rows run in parallel.")
     return parser
 
 
@@ -108,6 +113,22 @@ def cmd_testset(action: str, notes: str | None, suggestions: str | None) -> int:
     return 1 if errors else 0
 
 
+def cmd_eval(action: str, label: str, limit: int | None, workers: int) -> int:
+    from agent import evaluate as ev
+
+    recs = ev.run(label, limit, workers) if action == "run" else ev.read_run(label)
+    if len(recs) == 100 and not ev.hand_check_path(label).exists():
+        print(f"Hand-check file written to {ev.write_hand_check(label, recs)}")
+    path = ev.write_report(label, recs, ev.agreement(label, recs))
+    m = ev.metrics(recs)
+    print(f"Report written to {path}")
+    print(
+        f"correct {m['correct']}/{m['rows']} | confident wrong {m['confident_wrong']} | "
+        f"{m['pence_per_correct'] or 0:.2f}p per correct | failure causes {m['failure_causes']}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -127,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ask(args.question, not args.no_rewrite, args.json)
     if args.command == "testset":
         return cmd_testset(args.action, args.notes, args.suggestions)
+    if args.command == "eval":
+        return cmd_eval(args.action, args.label, args.limit, args.workers)
     parser.print_help()
     return 0
 
