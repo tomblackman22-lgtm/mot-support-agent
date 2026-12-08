@@ -6,8 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from agent import answer as answer_mod
 from agent import llm
-from agent.answer import SCHEMA, answer, inline_ids, validate
+from agent.answer import PROMPTS, SCHEMA, answer, inline_ids, validate
 from agent.ingest import connect, store_doc
 from agent.retrieve import Passage, fts_query
 
@@ -93,6 +94,8 @@ def test_answer_with_resolvable_citation(db):
     assert sent["model"] == "claude-sonnet-5-5"
     assert sent["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}
     assert sent["output_config"]["effort"] == "medium"
+    assert sent["system"] == PROMPTS["v1"]  # the default in config.yaml
+    assert r.prompt_version == "v1"
     assert pid in sent["messages"][0]["content"]
 
 
@@ -186,3 +189,9 @@ def test_ask_without_key_fails_clearly(monkeypatch, db):
         monkeypatch.delenv(v, raising=False)
     with pytest.raises(llm.MissingApiKey):
         answer("How much is an MOT?", db)
+
+
+def test_prompt_version_comes_from_config(monkeypatch):
+    monkeypatch.setattr(answer_mod, "load_config", lambda: {"models": {"answer_prompt": "v2"}})
+    assert answer_mod.prompt_version() == "v2"
+    assert PROMPTS["v1"] != PROMPTS["v2"]

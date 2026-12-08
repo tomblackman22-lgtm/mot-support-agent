@@ -17,6 +17,7 @@ models:
   answer: claude-sonnet-5-5
   rewrite: claude-haiku-5-5
   grader: claude-opus-5-5
+  answer_prompt: v1   # v1 or v2, see src/agent/answer.py and docs/EVALUATION.md
 effort:
   answer: medium
   rewrite: low
