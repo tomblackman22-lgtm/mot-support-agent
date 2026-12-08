@@ -4,7 +4,7 @@ One entry per significant decision, newest last. Each entry says what was decide
 
 ## 2026-12-08 · Starting point
 
-Working code and the drafted test set are carried across from an earlier private prototype, reviewed before reuse. Its planning files, reports and git history are not carried across. The prototype's answering code had never been run against a model, so it is treated as unproven until Phase 2.
+Some code and the first draft of the test set come from an earlier exploratory version of this project, and were reviewed before reuse. Nothing else from that version is carried across. Its answering code had never been run against a model, so it is treated as unproven until Phase 2.
 
 ## 2026-12-08 · How the hypotheses are measured
 
