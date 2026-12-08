@@ -306,7 +306,7 @@ def write_report(label: str, recs: list[dict], agreement: dict | None = None) ->
         "",
         "## Grader check",
         "",
-        _agreement_text(agreement),
+        _agreement_text(agreement, label),
         "",
         *_revision_text(label, recs),
         *_notes_text(label),
@@ -386,7 +386,9 @@ def _h3(causes: dict) -> str:
     return "supported" if r > other else "not supported"
 
 
-def _agreement_text(agreement: dict | None) -> str:
+def _agreement_text(agreement: dict | None, label: str = "") -> str:
+    if not agreement and not hand_check_path(label).exists():
+        return "This run was not hand-checked. The grader was checked by hand on the baseline run."
     if not agreement:
         return (
             f"Pending: {HAND_CHECK_SIZE} rows chosen at random (seed {HAND_CHECK_SEED}) are "

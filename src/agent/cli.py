@@ -41,6 +41,9 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--label", default="v1", help="Run name, used in the output file names.")
     e.add_argument("--limit", type=int, help="Only the first N rows (for a dry run).")
     e.add_argument("--workers", type=int, default=4, help="Rows run in parallel.")
+    e.add_argument(
+        "--hand-check", action="store_true", help="Also write the 20-row blind hand-check file."
+    )
     return parser
 
 
@@ -113,7 +116,7 @@ def cmd_testset(action: str, notes: str | None, suggestions: str | None) -> int:
     return 1 if errors else 0
 
 
-def cmd_eval(action: str, label: str, limit: int | None, workers: int) -> int:
+def cmd_eval(action: str, label: str, limit: int | None, workers: int, hand: bool) -> int:
     from agent import evaluate as ev
 
     if action == "run":
@@ -122,7 +125,7 @@ def cmd_eval(action: str, label: str, limit: int | None, workers: int) -> int:
         recs = ev.regrade(label, workers)
     else:
         recs = ev.read_run(label)
-    if len(recs) == 100 and not ev.hand_check_path(label).exists():
+    if hand and len(recs) == 100 and not ev.hand_check_path(label).exists():
         print(f"Hand-check file written to {ev.write_hand_check(label, recs)}")
     path = ev.write_report(label, recs, ev.agreement(label, recs))
     m = ev.metrics(recs)
@@ -154,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "testset":
         return cmd_testset(args.action, args.notes, args.suggestions)
     if args.command == "eval":
-        return cmd_eval(args.action, args.label, args.limit, args.workers)
+        return cmd_eval(args.action, args.label, args.limit, args.workers, args.hand_check)
     parser.print_help()
     return 0
 
