@@ -17,7 +17,7 @@ def load_config(path: str | None = None) -> dict[str, Any]:
     cfg_path = Path(path or os.environ.get("AGENT_CONFIG") or ROOT / "config.yaml")
     with open(cfg_path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
-    for key in ("paths", "ingest"):
+    for key in ("paths", "ingest", "models", "retrieve", "pricing_usd_per_mtok"):
         if key not in cfg:
             raise ValueError(f"config is missing the required section: {key}")
     return cfg
