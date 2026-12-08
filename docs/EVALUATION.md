@@ -62,4 +62,29 @@ The rewrite step helps overall (56 to 61), but for some questions it pushes the 
 
 ## Results after the changes
 
-To be completed after the v2 run.
+| Measure | Baseline (v1) | After both changes (v2) |
+|---|---|---|
+| Correct (answer or escalation) | 89 | 89 |
+| Confident wrong answers (H1, target under 5) | 0 | 6 |
+| Partially correct | 5 | 2 |
+| Unnecessary escalations | 6 | 3 |
+| Questions that must be escalated, escalated | 34 / 34 | 34 / 34 |
+| Gold passage retrieved | 61 / 66 | 64 / 66 |
+| Failure causes (retrieval / reasoning) | 4 / 7 | 2 / 9 |
+| Model cost per correct resolution (H2, target under 5p) | 1.17p | 1.63p |
+| Model cost per question | 1.04p | 1.45p |
+| Median latency | 3.6s | 3.6s |
+
+**The retrieval change worked as intended.** Hits rose from 61 to 64 of 66, and the three rows it targeted were all answered correctly. The cost was about 40% more per question.
+
+**The prompt change traded one kind of failure for a worse one.** It fixed the over-cautious escalations and the incomplete answers it targeted. It also produced six confident wrong answers, each checked by hand against its passages. Asking for "every condition and contact detail" led the agent to attach conditions from nearby text to the wrong rule. Asking for a direct answer first turned one muddled answer into the opposite of the rule. Model confidence did not separate these from correct answers (0.85 against 0.92). The full row-by-row comparison is in `evals/results-v2.md`.
+
+**Verdict on the improvement cycle.** v2 is not an improvement. For a support agent, a confident wrong answer costs far more than an unnecessary escalation, because a person handles the escalation, while a wrong answer may be acted on. On that basis the baseline prompt is better. The retrieval change is worth keeping. The combination of the baseline prompt with the retrieval change has not been measured, because both changes were run together.
+
+## Hypothesis verdicts
+
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| H1: confident wrong answers stay under 5 in 100 | **Supported for the baseline, not for v2.** | 0 in 100 for the baseline, which is consistent with a true rate of up to about 3% given 100 questions. 6 in 100 after the prompt change. The result depends strongly on the prompt: an instruction to be more complete raised the wrong-answer count from 0 to 6. |
+| H2: model cost per correct resolution is under 5p | **Supported.** | 1.17p (baseline) and 1.63p (v2), using Sonnet 5.5 for answers and Haiku 5.5 for query rewriting. Grading costs are excluded, because a live agent would not pay them. |
+| H3: the main failure cause is retrieval, not reasoning | **Not supported.** | Retrieval caused 4 of 11 baseline failures, and 2 of 11 after the retrieval change. Most failures came from how the model used passages it already had. |
