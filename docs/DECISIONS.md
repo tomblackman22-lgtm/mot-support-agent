@@ -48,3 +48,24 @@ Answering uses Claude Sonnet 5.5, query rewriting uses Claude Haiku 5.5 and grad
 ## 2026-12-08 · Tooling
 
 Python 3.12 managed by uv, ruff for lint and format, pytest for tests. `make check` is the single quality gate and runs in GitHub Actions on every push and pull request. `scripts/check.ps1` runs the same steps on Windows machines without make. Third-party GitHub Actions are pinned to commit SHAs, using releases at least a few weeks old.
+
+## 2026-12-08 · API key variable
+
+The code reads `ANTHROPIC_API_KEY` and, if that is not set, `MOT_AGENT_ANTHROPIC_KEY`. The Claude desktop app removes `ANTHROPIC_API_KEY` from the shells it starts (checked: every other user variable reached the shell, that one did not, even after a reboot). The second name keeps the key in the environment without a key file on disk. A `.env` file and running live commands by hand were considered and rejected.
+
+## 2026-12-08 · Model calls
+
+- Anthropic Python SDK pinned to 2.13.0, a release more than two weeks old at the time; newer 2.x releases were days old.
+- Prices in `config.yaml` were checked against Anthropic's pricing page on 2026-12-08 (Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 up to 100,000-token prompts, Opus 5.5 $4/$20 per million input/output tokens). Thinking tokens arrive in `output_tokens` and are priced as output.
+- Structured output uses `output_config.format` with a JSON schema; forced tool use is not available on these models.
+- Thinking is left adaptive and depth is set with `effort` (answer medium, rewrite low). `max_tokens` is 8,000 for answers because it includes thinking tokens; 1,024 risked truncation.
+- No server-side refusal fallback. A fallback would silently answer with a different model, which would contaminate a measurement of one model. A refusal becomes an escalation and is logged.
+- No prompt caching. The system prompt is under the minimum cacheable length, and the passages differ per question.
+
+## 2026-12-08 · Code checks on answers
+
+An answer is turned into an escalation (and the reason recorded in `guard`) when it has no inline citation, or cites an id that was not among the passages supplied. The check does not require a citation on every sentence: a sentence of the agent's own arithmetic ("that is March 2027") passes. Whether that is acceptable is left to the grader in Phase 4.
+
+## 2026-12-08 · First live finding: the rewrite step is not deterministic
+
+The same question ("first registered in March 2024, when is the first MOT due?") failed on one run and passed on the next. The rewrite model chose different keywords; on the failing run the answering passage fell outside the top 8. Not fixed in Phase 2: it is an early sign for H3, and the improvement cycle in Phase 5 is the place to measure and address it.
