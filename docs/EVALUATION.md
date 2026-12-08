@@ -9,6 +9,18 @@ This document explains how the agent was measured, what went wrong in the baseli
 - **Failure causes are decided in code.** A failure is a retrieval failure when none of the row's gold passages was among those given to the agent. Otherwise it is a reasoning failure.
 - **Caveat on tuning:** the changes below were chosen by looking at failures on the same 100 questions they are then measured on. There is no held-out set, so the v2 numbers are likely to be optimistic. This was agreed before the run (`docs/DECISIONS.md`). To limit the effect, each change targets a category of failure, not individual questions.
 
+## The measures in plain English
+
+- **Correct:** the agent either answered and the answer was right, or handed over a question that should be handed over. This is out of 100.
+- **Confident wrong answer (H1):** the agent chose to answer and the answer was wrong. "Wrong" means it said something the GOV.UK passages do not support, contradicted the expected answer, or answered a question that should have been handed over. These are the answers a customer might act on.
+- **Partially correct:** nothing the agent said was wrong, but it left out something the person needed, such as a deadline or a condition. This is counted separately from wrong.
+- **Unnecessary escalation:** the agent handed over a question it could have answered. It costs a person's time but does not mislead anyone.
+- **Hand-over rate on questions that must be handed over:** of the 34 questions the guidance cannot or should not answer (off topic, not covered, a verdict on someone's own vehicle, too vague), how many the agent handed over.
+- **Gold passage retrieved:** for the 66 questions with a GOV.UK source, whether at least one passage from that source was among those given to the agent.
+- **Failure cause (H3):** a failure is a retrieval failure if no gold passage was retrieved, and a reasoning failure if one was and the agent still went wrong. Code decides this, not a model.
+- **Model cost per correct resolution (H2):** the cost of the agent's own model calls (rewrite and answer) across all 100 questions, divided by the number answered or handed over correctly. Grading is excluded, because a live agent would not pay for it.
+- **Grader agreement:** of 20 rows marked by hand without seeing the grader's verdict, how many the grader marked the same way.
+
 ## Baseline failures
 
 The baseline got 89 of 100 rows right. The 11 failures were 6 questions escalated that could have been answered, and 5 answers that were partially correct. There were no confident wrong answers.

@@ -99,3 +99,7 @@ v2 ran both Phase 5 changes together, so the owner agreed to one extra run (v3) 
 - **Chart:** the chart uses the default categorical palette from the data-visualisation guidance, checked with its validator in both themes. Four light-mode colours fall below 3:1 contrast against white, so the chart has labels, a legend and a table view.
 - **Themes:** light and dark follow the system setting, and a button overrides it.
 - **Without JavaScript:** all four sections show in sequence.
+
+## 2026-12-08 · Comparison price for the README
+
+The README opens with the per-outcome price of a commercial support agent to show why the question matters. Intercom's Fin was checked on Intercom's own pricing pages on 2026-12-08: $0.99 per "outcome". Intercom uses that word rather than "resolution". The fin.ai page also states a $49 monthly minimum. Neither page shows a date. This project's model cost per correct resolution (about 1.6p) is not compared directly with that price. A product price covers hosting, integrations, tooling and support, which this project does not have, and Intercom's definition of an outcome differs from this project's grading.
