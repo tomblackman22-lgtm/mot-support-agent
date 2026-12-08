@@ -106,7 +106,24 @@ def rewrite(question: str, client=None) -> tuple[list[str], float]:
 def retrieve(
     question: str, con: sqlite3.Connection, client=None, use_rewrite: bool = True
 ) -> Retrieval:
+    """Search on the question plus the rewrite keywords, then add the best few passages from a
+    search on the question's own words. The extra search exists because the rewrite keywords
+    sometimes push the passage that answers the question out of the top results
+    (see docs/EVALUATION.md). `question_only_extra: 0` gives the baseline behaviour.
+    """
+    cfg = load_config()["retrieve"]
     keywords, usd = rewrite(question, client) if use_rewrite else ([], 0.0)
     q = fts_query(question, " ".join(keywords))
-    k = load_config()["retrieve"]["top_k"]
-    return Retrieval(search(con, q, k), keywords, q, use_rewrite, usd)
+    passages = search(con, q, cfg["top_k"])
+    extra = cfg.get("question_only_extra", 0)
+    if extra:
+        seen = {p.id for p in passages}
+        added = 0
+        for p in search(con, fts_query(question), cfg["top_k"] + extra):
+            if added == extra:
+                break
+            if p.id not in seen:
+                passages.append(p)
+                seen.add(p.id)
+                added += 1
+    return Retrieval(passages, keywords, q, use_rewrite, usd)
