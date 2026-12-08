@@ -52,10 +52,11 @@ ROW = {
 
 
 def test_grader_prompt_carries_gold_and_citations():
-    p = build_prompt(ROW, _result(), "[Fees] the maximum fee for a car is £54.85")
+    p = build_prompt(ROW, _result(), "[Fees] the maximum fee for a car is £54.85", "[x] no VAT")
     assert "<gold_answer>£54.85</gold_answer>" in p
     assert "https://www.gov.uk/x" in p
     assert "<agent_decision>answer</agent_decision>" in p
+    assert "<cited_passage_text>\n[x] no VAT\n</cited_passage_text>" in p
 
 
 def test_grade_makes_one_call_and_costs_it(monkeypatch):
@@ -78,7 +79,7 @@ def test_grade_makes_one_call_and_costs_it(monkeypatch):
                 stop_reason="end_turn",
             )
 
-    g = grade(ROW, _result(), "gold text", Client())
+    g = grade(ROW, _result(), "gold text", "cited text", client=Client())
     assert g.outcome == "correct_answer" and g.override is None
     assert len(calls) == 1 and calls[0]["model"] == "claude-opus-5-5"
     assert g.usd == pytest.approx((1000 * 4 + 100 * 20) / 1_000_000)

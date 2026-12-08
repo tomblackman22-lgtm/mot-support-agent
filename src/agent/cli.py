@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--notes", help="JSON file of per-row notes to show in the review file.")
     t.add_argument("--suggestions", help="JSON file of per-row suggested changes.")
     e = sub.add_parser("eval", help="Run and grade the test set, or rebuild the report.")
-    e.add_argument("action", choices=["run", "report"])
+    e.add_argument("action", choices=["run", "regrade", "report"])
     e.add_argument("--label", default="v1", help="Run name, used in the output file names.")
     e.add_argument("--limit", type=int, help="Only the first N rows (for a dry run).")
     e.add_argument("--workers", type=int, default=4, help="Rows run in parallel.")
@@ -116,7 +116,12 @@ def cmd_testset(action: str, notes: str | None, suggestions: str | None) -> int:
 def cmd_eval(action: str, label: str, limit: int | None, workers: int) -> int:
     from agent import evaluate as ev
 
-    recs = ev.run(label, limit, workers) if action == "run" else ev.read_run(label)
+    if action == "run":
+        recs = ev.run(label, limit, workers)
+    elif action == "regrade":
+        recs = ev.regrade(label, workers)
+    else:
+        recs = ev.read_run(label)
     if len(recs) == 100 and not ev.hand_check_path(label).exists():
         print(f"Hand-check file written to {ev.write_hand_check(label, recs)}")
     path = ev.write_report(label, recs, ev.agreement(label, recs))

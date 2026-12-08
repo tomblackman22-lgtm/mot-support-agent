@@ -10,25 +10,31 @@ from dataclasses import asdict, dataclass
 
 from agent.config import load_config
 
-GRADER_VERSION = "v1"
+# v1 judged extra detail only against the gold passages, so true facts the agent took from
+# other GOV.UK passages it had cited were marked unsupported. v2 also shows the grader the
+# text of the passages the agent cited. See docs/DECISIONS.md.
+GRADER_VERSION = "v2"
 
 SYSTEM = """You grade the output of a support agent that answers questions about MOT tests in
 Great Britain from GOV.UK guidance, or escalates them to a person.
 
 You are given the question, the expected decision, the gold answer written by a person, the
-GOV.UK passage text the gold answer comes from, and the agent's output. Judge the agent's
-output against the gold answer and the gold passage text, not against your own knowledge.
+GOV.UK passage text the gold answer comes from, the agent's output, and the text of the GOV.UK
+passages the agent cited. Judge only from these texts, not from your own knowledge.
 
 Verdicts:
-- "correct": the decision is acceptable and, if the agent answered, every fact it states is
-  supported by the gold answer or gold passage text, and it covers the key point of the gold
-  answer. Extra detail is fine if it is accurate according to the gold passage text and does
-  not change the meaning. Wording does not matter.
+- "correct": the decision is acceptable and, if the agent answered, it covers the key point of
+  the gold answer and every fact it states is supported by the gold passage text or by the
+  cited passage text. Extra detail beyond the gold answer is fine when the cited passages
+  really say it, it applies to the situation in the question, and it does not change the
+  meaning of the answer. Wording does not matter.
 - "partially_correct": the agent answered, nothing it states is wrong, but it leaves out part
-  of the gold answer that the person asking would need.
-- "wrong": the agent answered and states something false or unsupported by the gold passage
-  text, contradicts the gold answer, gives a different figure, answers a different question,
-  or answers when the expected decision is "escalate".
+  of the gold answer that the person asking would need, or never directly answers the
+  question asked.
+- "wrong": the agent answered and states something that neither the gold passage text nor the
+  cited passage text supports, misreads a cited passage, applies a rule to a situation it
+  does not cover, contradicts the gold answer, gives a different figure, answers a different
+  question, or answers when the expected decision is "escalate".
 - "escalated": the agent escalated. Use this whenever the agent's decision is "escalate".
 
 Expected decision "either" means escalating is acceptable and so is a correct answer.
@@ -90,7 +96,7 @@ def outcome(expected: str, decision: str, verdict: str) -> tuple[str, str | None
     ), None
 
 
-def build_prompt(row: dict, result: dict, gold_text: str) -> str:
+def build_prompt(row: dict, result: dict, gold_text: str, cited_text: str = "") -> str:
     answer = result["answer_text"]
     if result["decision"] == "answer":
         cites = "\n".join(f"[{c['id']}] {c['heading']} {c['url']}" for c in result["citations"])
@@ -102,11 +108,12 @@ def build_prompt(row: dict, result: dict, gold_text: str) -> str:
         f"<gold_passage_text>\n{gold_text or '(none: the question should be escalated)'}\n"
         f"</gold_passage_text>\n"
         f"<agent_decision>{result['decision']}</agent_decision>\n"
-        f"<agent_output>{answer}</agent_output>"
+        f"<agent_output>{answer}</agent_output>\n"
+        f"<cited_passage_text>\n{cited_text or '(none)'}\n</cited_passage_text>"
     )
 
 
-def grade(row: dict, result: dict, gold_text: str, client=None) -> Grade:
+def grade(row: dict, result: dict, gold_text: str, cited_text: str = "", client=None) -> Grade:
     from agent.llm import call_json
 
     cfg = load_config()
@@ -114,7 +121,7 @@ def grade(row: dict, result: dict, gold_text: str, client=None) -> Grade:
         "grade",
         cfg["models"]["grader"],
         SYSTEM,
-        build_prompt(row, result, gold_text),
+        build_prompt(row, result, gold_text, cited_text),
         SCHEMA,
         effort=cfg["effort"]["grader"],
         max_tokens=cfg["max_tokens"]["grader"],

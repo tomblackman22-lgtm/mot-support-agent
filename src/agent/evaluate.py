@@ -53,6 +53,53 @@ def gold_context(row: dict, con) -> tuple[list[str], str]:
     return ids, "\n\n".join(f"[{h}] {u}\n{t}" for h, u, t in texts)
 
 
+def cited_text(result: dict, con) -> str:
+    """Text of the passages the agent cited, so the grader can check claims beyond the gold."""
+    out = []
+    for pid in result["cited_passage_ids"]:
+        row = con.execute(
+            "SELECT heading_path, url, text FROM passages WHERE id=?", (pid,)
+        ).fetchone()
+        if row:
+            out.append(f"[{pid}] [{row[0]}] {row[1]}\n{row[2]}")
+    return "\n\n".join(out)
+
+
+def regrade(label: str, workers: int = 4) -> list[dict]:
+    """Grade an existing run again with the current grader, keeping the agent's answers.
+
+    The previous grades are kept in `evals/runs/<label>-grader-<old version>.jsonl`.
+    """
+    from agent.ingest import open_store
+    from agent.llm import get_client
+
+    recs = read_run(label)
+    old = recs[0]["grader_version"]
+    if old == GRADER_VERSION:
+        raise ValueError(f"run {label} is already graded with grader {GRADER_VERSION}")
+    backup = repo_path(f"evals/runs/{label}-grader-{old}.jsonl")
+    backup.write_text(run_path(label).read_text(encoding="utf-8"), encoding="utf-8")
+    rows = {r["id"]: r for r in load(repo_path("evals/testset.csv"))}
+    client = get_client()
+    open_store()
+
+    def one(rec: dict) -> dict:
+        con = open_store()
+        _, gold_text = gold_context(rows[rec["id"]], con)
+        g = grade(rows[rec["id"]], rec["result"], gold_text, cited_text(rec["result"], con), client)
+        rec = {**rec, "grade": g.to_dict(), "outcome": g.outcome, "grader_version": GRADER_VERSION}
+        rec["failure_cause"] = failure_cause(rec)
+        return rec
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        new = list(pool.map(one, recs))
+    with open(run_path(label), "w", encoding="utf-8", newline="\n") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in new)
+    changed = sum(a["outcome"] != b["outcome"] for a, b in zip(recs, new, strict=True))
+    print(f"Re-graded {len(new)} rows with grader {GRADER_VERSION}; {changed} outcomes changed")
+    return new
+
+
 def failure_cause(rec: dict) -> str | None:
     """Why a row failed, decided in code.
 
@@ -75,7 +122,7 @@ def evaluate_row(row: dict, con_factory, client) -> dict:
     t0 = time.monotonic()
     result = answer(row["question"], con, client).to_dict()
     latency = time.monotonic() - t0
-    g = grade(row, result, gold_text, client)
+    g = grade(row, result, gold_text, cited_text(result, con), client)
     rec = {
         "id": row["id"],
         "category": row["category"],
