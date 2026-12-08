@@ -1,6 +1,6 @@
 # Results: v1
 
-Run on 2026-12-08 over the 100-question test set (`evals/testset.csv`). Answer model claude-sonnet-5-5 (effort medium), rewrite model claude-haiku-5-5, grader claude-opus-5-5 (effort medium), answer prompt v1, grader prompt v2, top 8 passages. One run; the raw records are in `evals/runs/v1.jsonl`.
+Run on 2026-12-08 over the 100-question test set (`evals/testset.csv`). Answer model claude-sonnet-5-5 (effort medium), rewrite model claude-haiku-5-5, grader claude-opus-5-5 (effort medium), answer prompt v1, grader prompt v2, top 8 passages from the question and rewrite keywords. One run; the raw records are in `evals/runs/v1.jsonl`.
 
 ## Outcomes
 
