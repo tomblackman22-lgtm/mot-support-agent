@@ -43,7 +43,13 @@ Definitions (agreed before the run, see `docs/DECISIONS.md`): a confident wrong 
 
 ## Grader check
 
-Pending: 20 rows chosen at random (seed 20261208) are being marked by hand, without sight of the grader's verdicts.
+20 rows chosen at random (seed 20261208) were marked by hand by the project owner without sight of the grader's verdicts. The grader agreed on 17 of 20 (85%). On the 9 rows where the agent answered, which are the ones that need judgement, it agreed on 6.
+
+| id | owner | grader | owner's note |
+|---|---|---|---|
+| T022 | correct | partially_correct | Owner read all 20 and judged every answer correct; given in chat on 2026-12-08 and entered by Claude Code. |
+| T057 | correct | partially_correct | Owner read all 20 and judged every answer correct; given in chat on 2026-12-08 and entered by Claude Code. |
+| T058 | correct | partially_correct | Owner read all 20 and judged every answer correct; given in chat on 2026-12-08 and entered by Claude Code. |
 
 ## Grader v1 and grader v2
 
@@ -79,6 +85,8 @@ These notes were written by hand after the run. The numbers above are generated 
 - **No guard fired.** Every answer had at least one valid inline citation. Some answers contain a sentence of the agent's own reasoning with no citation, for example T001's "that means its first MOT is due by March 2027". The guard allows this by design.
 
 **Limits of this result.** It is one run, and the rewrite step varies between runs (see `docs/DECISIONS.md`), so a difference of a few rows between runs is within noise. The test set has 100 questions, so "0 confident wrong answers in 100" is consistent with a true rate of up to about 3%. That figure is the 95% upper bound by the rule of three.
+
+**Reading the hand check.** The owner marked the 20 rows in one pass and judged every answer correct. The marks were given in chat and entered into the file by Claude Code. The three disagreements (T022, T057 and T058) are all the same kind: the owner said correct and the grader said partially correct, because each answer leaves out one point of the gold answer. These are the missing email address, the rule that no new tests can be registered during PRS, and the fee refund. So on this sample the grader is stricter than a person about completeness, and no disagreement involves a wrong answer. The sample did not include T098, the doubtful upgrade noted above, so the check cannot confirm or rule out leniency on inferences.
 
 ## Every row
 
