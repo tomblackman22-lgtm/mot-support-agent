@@ -16,7 +16,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("ingest", help="Fetch GOV.UK guidance and update the passage snapshot.")
+    ing = sub.add_parser("ingest", help="Fetch GOV.UK guidance and update the passage snapshot.")
+    ing.add_argument(
+        "--force", action="store_true", help="Ignore stored ETags and re-chunk every page."
+    )
     sub.add_parser("verify-urls", help="Check that every passage URL and anchor resolves.")
     s = sub.add_parser("search", help="Show the passages retrieved for a question.")
     s.add_argument("question")
@@ -83,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "ingest":
         from agent.ingest import run_ingest
 
-        return run_ingest()
+        return run_ingest(force=args.force)
     if args.command == "verify-urls":
         from agent.ingest import run_verify_urls
 

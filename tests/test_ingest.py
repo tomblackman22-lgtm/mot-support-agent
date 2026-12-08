@@ -51,6 +51,7 @@ def test_small_subsections_merge_within_a_top_level_section():
     chunks = sections_to_chunks(html_to_sections(html), 200, 400)
     assert all(200 <= c.words <= 400 for c in chunks)
     assert chunks[0].anchor == "s0"
+    assert chunks[0].anchors[:2] == ["s0", "s1"]  # every heading id inside the passage
     assert chunks[0].headings == ["Brakes"]  # common heading of the merged pieces
     assert "Part 1" in chunks[0].text
 
@@ -190,6 +191,16 @@ def test_rerun_sends_etags_and_skips_unchanged_pages(tmp_path):
     assert all(etag is not None for _, etag in api.calls)
     after = con.execute("SELECT id, text FROM passages ORDER BY id").fetchall()
     assert [tuple(r) for r in before] == [tuple(r) for r in after]
+
+
+def test_force_ignores_etags(tmp_path):
+    con = connect(tmp_path / "t.db")
+    api = FakeApi()
+    ingest(SOURCES, con, api, CFG)
+    api.calls.clear()
+    stats = ingest(SOURCES, con, api, CFG, force=True)
+    assert stats["fetched"] == 3
+    assert all(etag is None for _, etag in api.calls)
 
 
 def test_page_dropped_from_sources_is_removed(tmp_path):

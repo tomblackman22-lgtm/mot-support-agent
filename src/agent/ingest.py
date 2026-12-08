@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS passages (
     rowid INTEGER PRIMARY KEY,
     id TEXT UNIQUE,
     api_path TEXT, title TEXT, heading_path TEXT, url TEXT, updated_at TEXT,
-    audience TEXT, text TEXT, word_count INTEGER
+    audience TEXT, text TEXT, word_count INTEGER, anchors TEXT
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS passages_fts USING fts5(
     text, title, heading_path, content='passages', content_rowid='rowid',
@@ -68,6 +68,7 @@ PASSAGE_FIELDS = (
     "audience",
     "text",
     "word_count",
+    "anchors",
 )
 DOCUMENT_FIELDS = (
     "api_path",
@@ -148,8 +149,9 @@ def html_to_sections(html: str) -> list[Section]:
 @dataclass
 class Chunk:
     headings: list[str]
-    anchor: str | None
+    anchor: str | None  # where the passage's URL points: the first heading it contains
     text: str
+    anchors: list[str] = field(default_factory=list)  # every heading id inside the passage
 
     @property
     def words(self) -> int:
@@ -185,7 +187,8 @@ def _merge(prev: Chunk, nxt: Chunk) -> Chunk:
         if x != y:
             break
         common.append(x)
-    return Chunk(common, prev.anchor, f"{prev.text}\n\n{sub}{nxt.text}")
+    anchors = prev.anchors + [a for a in nxt.anchors if a not in prev.anchors]
+    return Chunk(common, prev.anchor, f"{prev.text}\n\n{sub}{nxt.text}", anchors)
 
 
 def sections_to_chunks(sections: list[Section], min_words: int, max_words: int) -> list[Chunk]:
@@ -201,16 +204,17 @@ def sections_to_chunks(sections: list[Section], min_words: int, max_words: int) 
     """
     pieces: list[Chunk] = []
     for s in sections:
+        ids = [s.anchor] if s.anchor else []
         cur: list[str] = []
         for block in s.blocks:
             parts = _split_block(block, max_words) if len(block.split()) > max_words else [block]
             for b in parts:
                 if cur and len(" ".join([*cur, b]).split()) > max_words:
-                    pieces.append(Chunk(list(s.headings), s.anchor, "\n".join(cur)))
+                    pieces.append(Chunk(list(s.headings), s.anchor, "\n".join(cur), ids))
                     cur = []
                 cur.append(b)
         if cur:
-            pieces.append(Chunk(list(s.headings), s.anchor, "\n".join(cur)))
+            pieces.append(Chunk(list(s.headings), s.anchor, "\n".join(cur), ids))
 
     chunks: list[Chunk] = []
     for p in pieces:
@@ -344,7 +348,7 @@ def store_doc(
             url = f"{page_url}#{c.anchor}" if c.anchor else page_url
             con.execute(
                 "INSERT INTO passages(id, api_path, title, heading_path, url, updated_at,"
-                " audience, text, word_count) VALUES (?,?,?,?,?,?,?,?,?)",
+                " audience, text, word_count, anchors) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (
                     passage_id(page_url, i),
                     api_path,
@@ -355,6 +359,7 @@ def store_doc(
                     audience,
                     c.text,
                     c.words,
+                    json.dumps(c.anchors),
                 ),
             )
             n += 1
@@ -391,10 +396,13 @@ def _mark(con, api_path: str, audience: str, parent: str | None, status: str, er
     )
 
 
-def ingest(sources: list[dict], con: sqlite3.Connection, fetch: Fetcher, cfg: dict) -> dict:
+def ingest(
+    sources: list[dict], con: sqlite3.Connection, fetch: Fetcher, cfg: dict, force: bool = False
+) -> dict:
     """Fetch every source (and its children where asked) and update the store.
 
     Pages that are no longer listed by sources.yaml or by their parent manual are removed.
+    force=True ignores stored ETags, so every page is fetched and re-chunked.
     """
     stats = {"fetched": 0, "unchanged": 0, "failed": 0, "removed": 0, "passages_written": 0}
     seen: set[str] = set()
@@ -407,7 +415,7 @@ def ingest(sources: list[dict], con: sqlite3.Connection, fetch: Fetcher, cfg: di
             (api_path,),
         ).fetchone()
         try:
-            r = fetch(api_path, row["etag"] if row else None)
+            r = fetch(api_path, row["etag"] if row and not force else None)
         except httpx.HTTPError as e:
             _mark(con, api_path, audience, parent, "failed", repr(e)[:200])
             stats["failed"] += 1
@@ -476,7 +484,7 @@ def load_snapshot(con: sqlite3.Connection, passages_path: Path, documents_path: 
             con.execute(
                 f"INSERT INTO documents({', '.join(DOCUMENT_FIELDS)}, status, fetched_at)"
                 f" VALUES ({', '.join('?' * len(DOCUMENT_FIELDS))}, 'snapshot', NULL)",
-                [d[k] for k in DOCUMENT_FIELDS],
+                [d.get(k) for k in DOCUMENT_FIELDS],
             )
     n = 0
     with open(passages_path, encoding="utf-8") as f:
@@ -485,7 +493,7 @@ def load_snapshot(con: sqlite3.Connection, passages_path: Path, documents_path: 
             con.execute(
                 f"INSERT INTO passages({', '.join(PASSAGE_FIELDS)})"
                 f" VALUES ({', '.join('?' * len(PASSAGE_FIELDS))})",
-                [p[k] for k in PASSAGE_FIELDS],
+                [p.get(k) for k in PASSAGE_FIELDS],
             )
             n += 1
     con.commit()
@@ -557,13 +565,14 @@ def coverage_report(con: sqlite3.Connection, stats: dict | None = None) -> str:
 
 def verify_urls(con: sqlite3.Connection, user_agent: str, delay_s: float) -> dict:
     """GET every distinct page URL on www.gov.uk; check for HTTP 200 and that anchors exist."""
-    rows = con.execute("SELECT url FROM passages").fetchall()
+    rows = con.execute("SELECT url, anchors FROM passages").fetchall()
     pages: dict[str, set[str]] = {}
     for r in rows:
         page, _, anchor = r["url"].partition("#")
         pages.setdefault(page, set())
         if anchor:
             pages[page].add(anchor)
+        pages[page].update(json.loads(r["anchors"] or "[]"))
     client = httpx.Client(timeout=30, headers={"User-Agent": user_agent}, follow_redirects=False)
     bad_pages: list[str] = []
     bad_anchors: list[str] = []
@@ -592,11 +601,11 @@ def _sources(cfg: dict) -> list[dict]:
         return yaml.safe_load(f)["sources"]
 
 
-def run_ingest() -> int:
+def run_ingest(force: bool = False) -> int:
     cfg = load_config()
     con = open_store(cfg)
     fetch = http_fetcher(cfg["ingest"]["user_agent"], cfg["ingest"]["request_delay_s"])
-    stats = ingest(_sources(cfg), con, fetch, cfg)
+    stats = ingest(_sources(cfg), con, fetch, cfg, force=force)
     export_snapshot(
         con,
         repo_path(cfg["paths"]["snapshot_passages"]),
